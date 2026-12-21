@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Fetch one JobPlanner project's daily report for a day, plus its RFIs, through the JobPlanner API (v2).
 
-The API key comes from JOBPLANNER_API_KEY in the environment for this one command (or a hidden prompt).
-It is never saved, printed or put in a URL, and the saved JSON holds no credentials, signatures or attachment
-links. Read-only: only GET requests. Get a key from support@jobplanner.com.
+Run it in your own terminal: it asks for the API key at a hidden prompt (or reads JOBPLANNER_API_KEY if you
+exported it with `read -rs JOBPLANNER_API_KEY && export JOBPLANNER_API_KEY`). Don't type the key on the command
+line; it would land in shell history. The key is never saved, printed, put in a URL or sent on a redirect, and
+the saved JSON holds no credentials, signatures or attachment links. Get a key from support@jobplanner.com.
+
+Only GET requests are sent. One JobPlanner side effect: reading a day that has no daily report yet makes
+JobPlanner create an empty, unsubmitted report for that day. So future dates are refused, and the script says
+when the report it got back is empty.
 
 Examples:
-  JOBPLANNER_API_KEY=... python3 fetch_jobplanner.py --list-projects
-  JOBPLANNER_API_KEY=... python3 fetch_jobplanner.py --project "Elm St" --date 2026-12-18 --out jp-2026-12-18.json
+  python3 fetch_jobplanner.py --list-projects
+  python3 fetch_jobplanner.py --project "Elm St" --date 2026-12-18 --out jp-2026-12-18.json
   python3 owner_update.py jp-2026-12-18.json
 """
 import argparse
@@ -48,6 +53,9 @@ def main(argv=None):
         day = parse_date(args.date) if args.date else dt.date.today()
         if not day:
             raise ReportError(f"Can't read --date '{args.date}'.")
+        if day > dt.date.today():
+            raise ReportError(f"--date {day.isoformat()} is in the future. Reading it would make JobPlanner create "
+                              "an empty daily report for that day, so it's refused. Check the date.")
         bundle = jp.fetch(proj["id"], day, headers, include_rfis=not args.no_rfis, base=args.base_url)
         bundle = jp.scrub(bundle)
         out = args.out or f"jobplanner-{proj['id']}-{day.isoformat()}.json"
@@ -58,6 +66,11 @@ def main(argv=None):
         print(f"Saved {out}: {proj['name']} on {day.isoformat()}, report {status}, "
               f"{len(rep.get('workLogs') or [])} work logs, {len(bundle.get('rfis') or [])} RFIs.\n"
               f"Next: python3 owner_update.py {out}")
+        empty = not any(rep.get(k) for k in ("workLogs", "notes", "communicationLogs", "deliveries",
+                                             "inspectionLogs", "wasDelayed"))
+        if rep and empty and rep.get("status") in (0, None):
+            print(f"Note: the report for {day.isoformat()} is empty and not submitted. If the day had no report "
+                  "before, JobPlanner created this blank one when it was read.")
     except ReportError as e:
         print(f"Error: {e}", file=sys.stderr)
         return 2

@@ -35,7 +35,9 @@ _OPENER = urllib.request.build_opener(_NoRedirect)
 
 
 def _local_day(value):
-    """JobPlanner sends times in UTC ('2026-12-19T02:30:00Z'); that is Dec 18 in the US. Use the local day."""
+    """For timestamps (createdOn, closedOn): UTC '2026-12-19T02:30:00Z' is Dec 18 in the US, so use the local day.
+    Not for reportDate or dueDate: those are plain days stored as midnight UTC, and converting them would move
+    them back a day in every US time zone."""
     s = str(value or "").strip()
     if re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", s) and re.search(r"(Z|[+-]\d{2}:?\d{2})$", s):
         try:
@@ -154,7 +156,7 @@ def _who(c):
 
 
 def normalize_daily_report(snap, rep, label="JobPlanner"):
-    day = _local_day(rep.get("reportDate"))
+    day = parse_date(rep.get("reportDate"))  # a plain day at midnight UTC
     ds = day.isoformat() if day else None
     if ds and not snap.get("date"):
         snap["date"] = ds
@@ -238,7 +240,7 @@ def normalize_rfis(snap, items, label="JobPlanner"):
             "status_raw": {0: "Draft", 1: "Open", 2: "Closed", 3: "Responded"}.get(st, str(st)),
             "status": RFI_STATUS.get(st, "unknown"),
             "ball_in_court": ball,
-            "due": _iso(_local_day(r.get("dueDate"))),
+            "due": _iso(parse_date(r.get("dueDate"))),
             "created": _iso(_local_day(r.get("createdOn"))),
             "closed": _iso(closed),
             "manager": _who(r.get("manager")),

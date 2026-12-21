@@ -95,14 +95,25 @@ class ShouldFix(Base):
         self.assertEqual(f["total_hours"], 32)
 
     def test_jobplanner_utc_times_use_the_local_day(self):
+        import time
+        old = os.environ.get("TZ")
         os.environ["TZ"] = "America/Denver"
+        time.tzset()
         try:
-            import time
-            time.tzset()
             self.assertEqual(jp._local_day("2026-12-19T02:30:00Z"), dt.date(2026, 12, 18))
             self.assertEqual(jp._local_day("2026-12-19"), dt.date(2026, 12, 19))
+            snap = dk.empty_snapshot()
+            jp.normalize_daily_report(snap, {"reportDate": "2026-12-18T00:00:00Z", "status": 1})
+            jp.normalize_rfis(snap, [{"number": "1", "status": 1, "dueDate": "2026-12-21T00:00:00Z",
+                                      "createdOn": "2026-12-19T02:30:00Z"}])
+            self.assertEqual(snap["date"], "2026-12-18")          # plain day: not moved back
+            self.assertEqual(snap["rfis"][0]["due"], "2026-12-21")  # plain day: not moved back
+            self.assertEqual(snap["rfis"][0]["created"], "2026-12-18")  # a UTC time: local day
         finally:
-            os.environ.pop("TZ", None)
+            if old is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = old
             time.tzset()
 
     def test_jobplanner_file_as_previous_gives_real_changes(self):
@@ -147,6 +158,66 @@ class ShouldFix(Base):
         self.assertEqual(code, 0, err)
         self.assertNotIn("--hours-are-total", out)
         self.assertNotIn("hours per worker", out)
+
+
+class Round2(Base):
+    def test_jobplanner_sample_in_us_time_zones(self):
+        for tz in ("America/Denver", "America/New_York", "America/Los_Angeles", "UTC"):
+            code, out, err = run("owner_update.py", os.path.join(FIX, "jobplanner-day.json"), "--json",
+                                 env={"TZ": tz})
+            self.assertEqual(code, 0, err)
+            f = json.loads(out)
+            self.assertEqual(f["date"], "2026-12-18", tz)
+            self.assertEqual([x["number"] for x in f["rfis"]["overdue"]], ["14"], tz)
+            self.assertEqual([x["number"] for x in f["rfis"]["closed_today"]], ["12"], tz)
+            self.assertTrue(f["crews"], tz)
+
+    def test_fetch_refuses_future_date_and_help_has_no_inline_key(self):
+        future = (dt.date.today() + dt.timedelta(days=3)).isoformat()
+        code, out, _ = run("fetch_jobplanner.py", "--help")
+        self.assertNotIn("JOBPLANNER_API_KEY=...", out)
+        self.assertNotIn("Read-only", out)
+        self.assertIn("empty", out)
+        import fetch_jobplanner as fj
+        orig = (jp.get_credentials, jp.list_projects, jp.fetch)
+        called = []
+        jp.get_credentials = lambda *a, **k: {"ApiKey": "x"}
+        jp.list_projects = lambda *a, **k: [{"id": 1, "name": "Elm", "city": "", "state": "", "status": ""}]
+        jp.fetch = lambda *a, **k: called.append(a) or {}
+        try:
+            rc = fj.main(["--project", "1", "--date", future, "--out", os.path.join(self.tmp, "o.json")])
+        finally:
+            jp.get_credentials, jp.list_projects, jp.fetch = orig
+        self.assertEqual(rc, 2)
+        self.assertEqual(called, [])
+
+    def test_passed_column_no_is_failed_and_reinspection_scheduled_is_not(self):
+        self.assertTrue(dk.inspection_failed({"type": "Framing", "result": "No"}))
+        self.assertTrue(dk.inspection_failed({"type": "Framing", "result": "Not passed"}))
+        self.assertFalse(dk.inspection_failed({"type": "Framing", "result": "Yes"}))
+        self.assertFalse(dk.inspection_failed({"type": "Fire", "result": "", "notes": "Reinspection scheduled Mon"}))
+        self.assertTrue(dk.inspection_failed({"type": "Fire", "result": "", "notes": "Failed, reinspection Mon"}))
+        p = self.write("p.csv", "Date,Log Type,Inspection,Passed\n12/18/2026,Inspection,Framing,No\n")
+        _, f = self.facts(p)
+        self.assertEqual(len([i for i in f["inspections"] if dk.inspection_failed(i)]), 1)
+
+    def test_numeric_lost_time(self):
+        p = self.write("l.csv", "Date,Company,Workers,Lost Time\n12/18/2026,A,4,0.0\n12/18/2026,B,2,0\n")
+        _, f = self.facts(p)
+        self.assertEqual(f["delays"], [])
+        p = self.write("l2.csv", "Date,Company,Workers,Lost Time,Notes\n12/18/2026,A,4,2.5,Rain\n")
+        _, f = self.facts(p)
+        self.assertEqual(f["delays"][0]["text"], "2.5 hours lost (Lost Time): Rain")
+
+    def test_undated_rows_above_first_date_are_skipped_with_warning(self):
+        p = self.write("u.csv", "Date,Company,Workers,Total Hours\n,Electric,4,32\n12/18/2026,Framing,1,8\n"
+                                ",Framing B,1,8\n")
+        snap, f = self.facts(p)
+        self.assertEqual(f["total_workers"], 2)
+        self.assertTrue(any("above the first dated row" in w for w in snap["warnings"]))
+        p = self.write("nd.csv", "Date,Company,Workers,Total Hours\n,A,3,24\n")
+        _, f = self.facts(p)
+        self.assertEqual(f["total_workers"], 3)  # no dates at all: a one-day file
 
 
 class Redirect(http.server.BaseHTTPRequestHandler):

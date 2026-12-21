@@ -43,8 +43,8 @@ Scripts are in `scripts/`. Each takes `--help`; markdown output by default, `--j
      `python3 scripts/fetch_jobplanner.py --list-projects`, then
      `python3 scripts/fetch_jobplanner.py --project "<name or id>" --date YYYY-MM-DD --out jp-YYYY-MM-DD.json`.
      The saved JSON holds no key, signatures or attachment links. Errors (401, 403, 404) say what to fix, and
-     redirects are refused so the key never goes to another host. JobPlanner times are UTC; days are converted
-     to the computer's local day.
+     redirects are refused so the key never goes to another host. JobPlanner's report day and due dates are read as
+     plain days; created and closed times (UTC) are converted to the computer's local day.
    - **Only notes?** Put each item on its own line in a text file and pass `--notes`; the scripts still do the
      RFI math if there's an RFI log.
 2. **If a file won't read** or numbers look wrong, run `python3 scripts/inspect_export.py FILE` to see which column

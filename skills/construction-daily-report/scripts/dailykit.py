@@ -415,13 +415,19 @@ NO_DELAY = re.compile(r"(no|none|nil|zero|0|n|na|n/?a|false|nothing|not delayed|
 
 def is_no_delay(value):
     """True for a blank Delay cell or one that says there was no delay ("No delays", "None reported", "N/A")."""
+    n = parse_number(value)
+    if n is not None and n == 0 and re.fullmatch(r"[\d.,\s]*(h|hr|hrs|hours?)?", clean(value).lower()):
+        return True  # a Lost Time column of 0 or 0.0
     s = re.sub(r"[^a-z0-9/ -]+", " ", clean(value).lower())
     s = re.sub(r"\s+", " ", s).strip()
     return not s or bool(NO_DELAY.fullmatch(s))
 
 
-_FAIL = re.compile(r"(?i)\b(fail|failed|failing|reject|rejected|not approved|disapproved|corrections?|"
-                   r"re-?inspect(ion)?s?|partial)\b")
+_FAIL = re.compile(r"(?i)\b(fail|failed|failing|reject|rejected|not approved|not passed|disapproved|"
+                   r"corrections?|re-?inspect(ion)?s?|partial)\b")
+# In notes, "reinspection scheduled" or "reinspection passed" isn't itself a failure.
+_FAIL_NOTES = re.compile(r"(?i)\b(fail|failed|failing|reject|rejected|not approved|not passed|disapproved|"
+                         r"corrections? (required|needed|issued|noted)|partial)\b")
 _PASS = re.compile(r"(?i)\b(pass|passed|approved|ok|accepted|complete|completed|signed off|green tag)\b")
 _NEGATED = re.compile(r"(?i)\b(no|without|zero|0|none)\s+(corrections?|re-?inspect(ion)?s?|fail(ures?)?|"
                       r"issues?)(\s+(needed|required|noted|found))?")
@@ -431,14 +437,20 @@ def inspection_failed(i):
     """The result column decides when it says pass or fail; otherwise look at the type and notes."""
     res = clean(i.get("result"))
     if res:
+        low = res.lower().strip(" .!")
+        if low in ("no", "n", "false", "0", "fail", "x"):
+            return True  # a "Passed" column answered no
+        if low in ("yes", "y", "true", "1"):
+            return False
         if _FAIL.search(_NEGATED.sub(" ", res)):
             return True
         if _PASS.search(res):
             return False
     text = _NEGATED.sub(" ", " ".join(clean(i.get(k)) for k in ("type", "notes")))
-    if _PASS.search(text) and not re.search(r"(?i)\b(fail|failed|reject|rejected|not approved)\b", text):
+    if _PASS.search(text) and not re.search(r"(?i)\b(fail|failed|reject|rejected|not approved|not passed)\b",
+                                            text):
         return False
-    return bool(_FAIL.search(text))
+    return bool(_FAIL_NOTES.search(text))
 
 
 def is_total_label(c):
@@ -488,6 +500,8 @@ def load_log_rows(snap, label, rows, hdr, cmap, opts):
     big = []
     sections_seen = set()
     last_ds = None
+    undated_lead = 0
+    any_dated = "date" in cmap and any(parse_date(get(r, "date"), opts.get("day_first")) for r in rows[hdr + 1:])
     for r in rows[hdr + 1:]:
         if not any(clean(c) for c in r):
             continue
@@ -502,8 +516,11 @@ def load_log_rows(snap, label, rows, hdr, cmap, opts):
         if "date" in cmap:
             if ds:
                 last_ds = ds
-            else:
+            elif last_ds:
                 ds = last_ds  # grouped exports put the date only on a day's first row
+            elif any_dated:
+                undated_lead += 1
+                continue
         section = _section_of(get(r, "section")) if "section" in cmap else None
         if section:
             sections_seen.add(section)
@@ -540,6 +557,10 @@ def load_log_rows(snap, label, rows, hdr, cmap, opts):
                 notes_used = True
             elif section == "delay":
                 notes_used = True
+            elif re.fullmatch(r"[\d.,]+\s*(h|hr|hrs|hours?)?", text.lower()):
+                text = f"{fmt_num(parse_number(text))} hours lost ({clean(header[cmap['delay']])})" + \
+                    (f": {notes}" if notes else "")
+                notes_used = bool(notes)
             snap["delays"].append({"date": ds, "text": text, "company": company, "from": label})
             kept += 1
         if section == "weather" or any(clean(get(r, f)) for f in ("weather", "temperature", "precip", "wind")):
@@ -571,6 +592,9 @@ def load_log_rows(snap, label, rows, hdr, cmap, opts):
             snap["notes"].append({"date": ds, "category": cat, "text": notes, "from": label})
             kept += 1
     used = ", ".join(f"{f}='{clean(header[i])}'" for f, i in sorted(cmap.items(), key=lambda x: x[1]))
+    if undated_lead:
+        snap["warnings"].append(f"{label}: {undated_lead} row{'s' if undated_lead != 1 else ''} above the first "
+                                "dated row had no date and were skipped. Add the date to those rows if they count.")
     snap["inputs"].append({"file": label, "kind": "daily log", "header_row": hdr + 1, "columns": used,
                            "rows_used": kept})
     if "hours" in cmap and "total_hours" not in cmap and "workers" in cmap and hours_mode == "auto":
@@ -714,10 +738,11 @@ def merge_json(snap, data, label, opts):
         if data.get("project", {}).get("name") and not snap["project"]["name"]:
             snap["project"] = data["project"]
         return
-    from jobplanner import normalize_daily_report, normalize_rfis  # local module
-    if opts.get("rfi_only"):
-        def normalize_daily_report(*a, **k):  # noqa: F811  rfi_status.py reads RFIs only
-            return None
+    from jobplanner import normalize_daily_report as _ndr, normalize_rfis  # local module
+
+    def normalize_daily_report(*a):
+        if not opts.get("rfi_only"):  # rfi_status.py reads RFIs only
+            _ndr(*a)
     if isinstance(data, dict) and ("workLogs" in data or "reportDate" in data or "dailyReportId" in data):
         normalize_daily_report(snap, data, label)
     elif isinstance(data, list) and data and isinstance(data[0], dict) and ("rfiId" in data[0] or
