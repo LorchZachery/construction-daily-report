@@ -1,0 +1,31 @@
+{
+ "fetched_at": "2026-12-18T23:10:00+00:00",
+ "source": "JobPlanner API v2",
+ "project": {"projectId": 5521, "projectName": "Mesa Ridge Townhomes", "address1": "400 Mesa Ridge Dr", "city": "Golden", "state": "CO"},
+ "dailyReport": {
+  "id": 99120, "dailyReportId": 99120, "companyId": 77, "projectId": 5521,
+  "reportDate": "2026-12-18T00:00:00Z", "status": 1, "wasDelayed": true,
+  "delayNotes": "Concrete pour for Bldg C slab pushed to Monday: pump truck broke down",
+  "submittedBy": -12, "signatureId": 3,
+  "workLogs": [
+   {"id": 1, "dailyReportId": 99120, "name": null, "workBy": {"id": 501, "contactId": 501, "contactName": "Foreman", "companyName": "Ortega Concrete"}, "description": "Formed Bldg C slab edges", "hours": 800, "quantity": 6, "overtimeHours": 0, "groups": [{"groupName": "Concrete"}], "progress": 60},
+   {"id": 2, "dailyReportId": 99120, "name": "Peak Roofing crew", "workBy": null, "description": "Underlayment Bldg A", "hours": 750, "quantity": 4, "overtimeHours": 100, "groups": [{"groupName": "Roofing"}], "progress": 30},
+   {"id": 3, "dailyReportId": 99120, "name": null, "workBy": {"id": -12, "contactName": "Superintendent", "companyName": null}, "description": "Site walk, layout", "hours": 900, "quantity": 1, "overtimeHours": 0, "groups": [], "progress": 0}
+  ],
+  "notes": [{"id": 10, "category": 1, "noteText": "Neighbor complained about 6:45am start; reminded crews of 7am rule."}],
+  "communicationLogs": [{"id": 4, "name": "City inspector", "contact": null, "type": 0, "description": "Rescheduled framing inspection Bldg A to 12/22", "requiresFollowup": true}],
+  "inspectionLogs": [{"id": 8, "name": null, "contact": {"contactName": "Building Inspector", "companyName": "City of Golden"}, "type": "Footing Bldg D", "status": 1, "description": "Passed, no comments"}],
+  "deliveries": [{"id": 6, "deliveryFromName": "84 Lumber", "deliveryFrom": null, "contents": "Trusses Bldg B", "notes": "Stored on dunnage north lot", "attachments": [{"url": "https://files.example/x?access_token=abc"}]}],
+  "expenses": [],
+  "surveyItems": [{"question": "Toolbox talk held?", "answer": "Yes", "answerNote": "Ladder safety"}],
+  "weather": {"zip": "80401", "date": "2026-12-18T00:00:00Z", "totalPrecipitationInches": 0.0, "minTemperature": 22, "maxTemperature": 47, "maxWindSpeed": 14, "condition": "Sunny", "isForecast": false},
+  "signature": null
+ },
+ "rfis": [
+  {"id": 301, "number": "14", "title": "Slab depression at Bldg C showers", "status": 1, "dueDate": "2026-12-15T00:00:00Z", "createdOn": "2026-12-08T16:00:00Z", "closedOn": null, "ballInCourt": [{"contactName": "Project Architect", "companyName": "Lee Architects"}], "assigneeList": [], "responses": []},
+  {"id": 302, "number": "15", "title": "Truss bearing at Bldg B gable", "status": 3, "dueDate": "2026-12-19T00:00:00Z", "createdOn": "2026-12-12T16:00:00Z", "closedOn": null, "ballInCourt": [{"contactName": "Superintendent"}], "responses": [{"responseText": "See SK-4"}]},
+  {"id": 303, "number": "16", "title": "Roof underlayment spec substitution", "status": 1, "dueDate": "2026-12-21T00:00:00Z", "createdOn": "2026-12-18T15:00:00Z", "closedOn": null, "ballInCourt": [], "assigneeList": [{"contactName": "Project Architect", "companyName": "Lee Architects"}], "responses": []},
+  {"id": 304, "number": "12", "title": "Sewer tap location", "status": 2, "dueDate": "2026-12-10T00:00:00Z", "createdOn": "2026-12-01T15:00:00Z", "closedOn": "2026-12-18T20:00:00Z", "ballInCourt": [], "responses": [{"responseText": "Per civil C2.1"}]},
+  {"id": 305, "number": "17", "title": "Draft - gutter color", "status": 0, "dueDate": null, "createdOn": "2026-12-18T19:00:00Z", "closedOn": null, "ballInCourt": []}
+ ]
+}

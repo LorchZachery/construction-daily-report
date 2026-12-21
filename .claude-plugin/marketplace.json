@@ -1,0 +1,18 @@
+{
+  "name": "construction-daily-report",
+  "owner": {
+    "name": "Lorch Labs LLC",
+    "url": "https://lorchlabs.com"
+  },
+  "metadata": {
+    "description": "Construction daily report agent: owner update with manpower, weather, delays and RFI status from your daily log and RFI exports or the JobPlanner API."
+  },
+  "plugins": [
+    {
+      "name": "construction-daily-report",
+      "source": "./",
+      "version": "1.0.0",
+      "description": "Draft the day's owner update from Procore, Buildertrend, Autodesk Build or spreadsheet exports, or the JobPlanner API: manpower and hours by company, weather, delays, inspections, and RFIs overdue, due soon and by ball in court."
+    }
+  ]
+}
