@@ -415,6 +415,8 @@ NO_DELAY = re.compile(r"(no|none|nil|zero|0|n|na|n/?a|false|nothing|not delayed|
 
 def is_no_delay(value):
     """True for a blank Delay cell or one that says there was no delay ("No delays", "None reported", "N/A")."""
+    if re.fullmatch(r"0?0:00(:00)?", clean(value)):
+        return True  # a Lost Time of 0:00
     n = parse_number(value)
     if n is not None and n == 0 and re.fullmatch(r"[\d.,\s]*(h|hr|hrs|hours?)?", clean(value).lower()):
         return True  # a Lost Time column of 0 or 0.0
@@ -423,11 +425,14 @@ def is_no_delay(value):
     return not s or bool(NO_DELAY.fullmatch(s))
 
 
-_FAIL = re.compile(r"(?i)\b(fail|failed|failing|reject|rejected|not approved|not passed|disapproved|"
-                   r"corrections?|re-?inspect(ion)?s?|partial)\b")
-# In notes, "reinspection scheduled" or "reinspection passed" isn't itself a failure.
-_FAIL_NOTES = re.compile(r"(?i)\b(fail|failed|failing|reject|rejected|not approved|not passed|disapproved|"
-                         r"corrections? (required|needed|issued|noted)|partial)\b")
+_NOT_PASS = r"not approved|not passed|not pass|did not pass|didn'?t pass|disapproved"
+_FAIL = re.compile(r"(?i)\b(fail|failed|failing|reject|rejected|" + _NOT_PASS + r"|corrections?|"
+                   r"re-?inspect(ion)?s?|partial)\b")
+# In notes, "reinspection scheduled" or "reinspection passed" isn't itself a failure, but corrections and a
+# required reinspection are.
+_FAIL_NOTES = re.compile(r"(?i)\b(fail|failed|failing|reject|rejected|" + _NOT_PASS + r"|"
+                         r"corrections?\b(?!\s+(complete|completed|made|done|verified))|"
+                         r"re-?inspections?\s+(required|needed)|partial)\b")
 _PASS = re.compile(r"(?i)\b(pass|passed|approved|ok|accepted|complete|completed|signed off|green tag)\b")
 _NEGATED = re.compile(r"(?i)\b(no|without|zero|0|none)\s+(corrections?|re-?inspect(ion)?s?|fail(ures?)?|"
                       r"issues?)(\s+(needed|required|noted|found))?")
@@ -438,17 +443,16 @@ def inspection_failed(i):
     res = clean(i.get("result"))
     if res:
         low = res.lower().strip(" .!")
-        if low in ("no", "n", "false", "0", "fail", "x"):
+        if low in ("no", "n", "false", "0"):
             return True  # a "Passed" column answered no
-        if low in ("yes", "y", "true", "1"):
-            return False
+        if low in ("yes", "y", "true", "1", "x", "\u2713", "\u2714"):
+            return False  # a "Passed" column answered yes, or a ticked box
         if _FAIL.search(_NEGATED.sub(" ", res)):
             return True
         if _PASS.search(res):
             return False
     text = _NEGATED.sub(" ", " ".join(clean(i.get(k)) for k in ("type", "notes")))
-    if _PASS.search(text) and not re.search(r"(?i)\b(fail|failed|reject|rejected|not approved|not passed)\b",
-                                            text):
+    if _PASS.search(text) and not re.search(r"(?i)\b(fail|failed|reject|rejected|" + _NOT_PASS + r")\b", text):
         return False
     return bool(_FAIL_NOTES.search(text))
 

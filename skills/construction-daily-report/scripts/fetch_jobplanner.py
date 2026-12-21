@@ -37,6 +37,12 @@ def main(argv=None):
     ap.add_argument("--json", action="store_true", help="print JSON (project list) instead of markdown")
     args = ap.parse_args(argv)
     try:
+        day = parse_date(args.date) if args.date else dt.date.today()
+        if not day:
+            raise ReportError(f"Can't read --date '{args.date}'.")
+        if day > dt.date.today():
+            raise ReportError(f"--date {day.isoformat()} is in the future. Reading it would make JobPlanner create "
+                              "an empty daily report for that day, so it's refused. Check the date.")
         headers = jp.get_credentials()
         projects = jp.list_projects(headers, base=args.base_url)
         if args.list_projects or not args.project:
@@ -50,12 +56,6 @@ def main(argv=None):
                     print("\nPick one with --project ID.")
             return 0
         proj = jp.find_project(projects, args.project)
-        day = parse_date(args.date) if args.date else dt.date.today()
-        if not day:
-            raise ReportError(f"Can't read --date '{args.date}'.")
-        if day > dt.date.today():
-            raise ReportError(f"--date {day.isoformat()} is in the future. Reading it would make JobPlanner create "
-                              "an empty daily report for that day, so it's refused. Check the date.")
         bundle = jp.fetch(proj["id"], day, headers, include_rfis=not args.no_rfis, base=args.base_url)
         bundle = jp.scrub(bundle)
         out = args.out or f"jobplanner-{proj['id']}-{day.isoformat()}.json"
@@ -66,9 +66,7 @@ def main(argv=None):
         print(f"Saved {out}: {proj['name']} on {day.isoformat()}, report {status}, "
               f"{len(rep.get('workLogs') or [])} work logs, {len(bundle.get('rfis') or [])} RFIs.\n"
               f"Next: python3 owner_update.py {out}")
-        empty = not any(rep.get(k) for k in ("workLogs", "notes", "communicationLogs", "deliveries",
-                                             "inspectionLogs", "wasDelayed"))
-        if rep and empty and rep.get("status") in (0, None):
+        if jp.report_is_blank(rep):
             print(f"Note: the report for {day.isoformat()} is empty and not submitted. If the day had no report "
                   "before, JobPlanner created this blank one when it was read.")
     except ReportError as e:

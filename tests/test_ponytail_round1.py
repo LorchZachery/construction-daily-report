@@ -220,6 +220,32 @@ class Round2(Base):
         self.assertEqual(f["total_workers"], 3)  # no dates at all: a one-day file
 
 
+class Round3(Base):
+    def test_inspection_failures_in_notes_and_results(self):
+        failed = [{"result": "", "notes": "Corrections: re-nail shear wall"},
+                  {"result": "", "notes": "Correction notice issued"},
+                  {"result": "", "notes": "Reinspection required"},
+                  {"result": "Did not pass", "notes": ""},
+                  {"result": "didn't pass"}]
+        passed = [{"result": "X"}, {"result": "\u2713"}, {"result": "", "notes": "Reinspection scheduled Mon"},
+                  {"result": "", "notes": "Corrections complete, approved"}, {"result": "Passed"}]
+        for i in failed:
+            self.assertTrue(dk.inspection_failed(i), i)
+        for i in passed:
+            self.assertFalse(dk.inspection_failed(i), i)
+
+    def test_lost_time_zero_clock(self):
+        self.assertTrue(dk.is_no_delay("0:00"))
+        self.assertFalse(dk.is_no_delay("1:30"))
+
+    def test_future_date_refused_before_key_prompt(self):
+        future = (dt.date.today() + dt.timedelta(days=2)).isoformat()
+        code, _, err = run("fetch_jobplanner.py", "--project", "1", "--date", future)
+        self.assertEqual(code, 2)
+        self.assertIn("in the future", err)
+        self.assertNotIn("No JobPlanner API key", err)
+
+
 class Redirect(http.server.BaseHTTPRequestHandler):
     seen = []
 

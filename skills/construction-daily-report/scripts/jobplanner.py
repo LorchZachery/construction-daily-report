@@ -155,6 +155,12 @@ def _who(c):
     return name or company
 
 
+def report_is_blank(rep):
+    """An unsubmitted report with nothing in it (JobPlanner may have just created it by being read)."""
+    return bool(rep) and rep.get("status") in (0, None) and not any(
+        rep.get(k) for k in ("workLogs", "notes", "communicationLogs", "deliveries", "inspectionLogs", "wasDelayed"))
+
+
 def normalize_daily_report(snap, rep, label="JobPlanner"):
     day = parse_date(rep.get("reportDate"))  # a plain day at midnight UTC
     ds = day.isoformat() if day else None
@@ -217,9 +223,7 @@ def normalize_daily_report(snap, rep, label="JobPlanner"):
                                     "inspector": _who(i.get("contact")) or clean(i.get("name")),
                                     "result": INSPECTION_RESULT.get(i.get("status"), ""),
                                     "notes": clean(i.get("description")), "from": label})
-    empty = not any(rep.get(k) for k in ("workLogs", "notes", "communicationLogs", "deliveries", "inspectionLogs",
-                                         "wasDelayed"))
-    if empty and st in (0, None):
+    if report_is_blank(rep):
         snap["warnings"].append(f"The JobPlanner report for {ds or 'this day'} is empty and not submitted yet. If "
                                 "the day had no report before, JobPlanner created this blank one when it was read.")
     snap["inputs"].append({"file": label, "kind": "JobPlanner daily report", "header_row": "-",
