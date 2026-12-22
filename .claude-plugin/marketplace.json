@@ -11,7 +11,7 @@
     {
       "name": "construction-daily-report",
       "source": "./",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Draft the day's owner update from Procore, Buildertrend, Autodesk Build or spreadsheet exports, or the JobPlanner API: manpower and hours by company, weather, delays, inspections, and RFIs overdue, due soon and by ball in court."
     }
   ]
