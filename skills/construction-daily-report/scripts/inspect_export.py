@@ -15,9 +15,12 @@ from dailykit import LOG_FIELDS, RFI_FIELDS, ReportError, classify_table, clean,
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("files", nargs="+")
+    ap.add_argument("files", nargs="*", help="CSV or Excel exports (none: list the likely ones in Downloads and Desktop)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
+    if not args.files:
+        import find_files
+        return find_files.main(["--json"] if args.json else [])
     report = []
     try:
         for path in args.files:
@@ -30,6 +33,10 @@ def main(argv=None):
                                "header_row": hdr + 1 if hdr is not None else None, "mapped": mapped,
                                "ignored_columns": ignored,
                                "sample": [[clean(c) for c in r][:10] for r in rows[(hdr or 0) + 1:(hdr or 0) + 4]]})
+    except OSError as e:
+        why = "is a folder; pass the export files in it" if os.path.isdir(e.filename or "") else e.strerror
+        print(f"Error: {e.filename}: {why}", file=sys.stderr)
+        return 2
     except ReportError as e:
         print(f"Error: {e}", file=sys.stderr)
         return 2
@@ -57,4 +64,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):  # Windows pipes default to cp1252, which can't print emoji
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())

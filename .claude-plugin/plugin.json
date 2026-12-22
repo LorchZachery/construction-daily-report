@@ -1,6 +1,6 @@
 {
   "name": "construction-daily-report",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Construction daily report and owner update from your real data: reads Procore, Buildertrend, Autodesk Build or spreadsheet daily log and RFI log exports, or pulls a day from the JobPlanner API with your own key, and computes manpower and hours by company, weather, delays, inspections, and RFI status (overdue, days open, due soon, ball in court, what changed).",
   "author": {
     "name": "Lorch Labs LLC",

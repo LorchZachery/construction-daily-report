@@ -5,7 +5,7 @@ license: MIT
 compatibility: Python 3.9+ standard library only. Exports work offline; the JobPlanner API needs network access and the user's own API key.
 metadata:
   author: Lorch Labs LLC
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Construction Daily Report
@@ -33,7 +33,9 @@ who has each RFI) come from the scripts, never from your head: run them and repo
 
 ## Workflow
 
-Scripts are in `scripts/`. Each takes `--help`; markdown output by default, `--json` for data.
+Scripts are in `scripts/`. Each takes `--help`; markdown output by default, `--json` for data. On Windows, use `py` (or `python`) if `python3` isn't found.
+
+**The user didn't say where the file is?** Don't ask for a path. Run `inspect_export.py` with no file (or `find_files.py`, with a folder to look in another place): it lists the likely files in Downloads, Desktop and Documents, newest first, with the next command. Name the one you are about to use, so the user can say if it's the wrong one. It reads only file names and the names inside zips.
 
 1. **Get the data.** Ask which system they use, then:
    - **Exports (any system):** the daily log (manpower, notes, weather, delays) and the RFI log as CSV or Excel.
